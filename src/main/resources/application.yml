@@ -1,6 +1,9 @@
 spring:
   application:
     name: loan-simulator
+  jpa:
+    open-in-view: false
+    show-sql: true
 
 loan:
   monthly-rate: 0.0189
