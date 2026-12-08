@@ -1,3 +1,7 @@
 spring:
   application:
     name: loan-simulator
+
+loan:
+  monthly-rate: 0.0189
+  max-amount: 50000
