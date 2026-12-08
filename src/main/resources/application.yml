@@ -8,3 +8,16 @@ spring:
 loan:
   monthly-rate: 0.0189
   max-amount: 50000
+
+springdoc:
+  swagger-ui:
+    path: /swagger
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always

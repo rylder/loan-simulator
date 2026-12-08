@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live simulator · Tech Talk</title>
+<style>
+  :root {
+    --bg: #0d1117; --card: #161b22; --border: #30363d; --text: #e6edf3;
+    --muted: #8b949e; --accent: #3fb950; --blue: #58a6ff; --error: #f85149;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         background: var(--bg); color: var(--text); }
+  header { padding: 24px 32px; border-bottom: 1px solid var(--border);
+           display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  h1 { margin: 0; font-size: 22px; }
+  h1 small { color: var(--muted); font-weight: 400; font-size: 14px; margin-left: 8px; }
+  .rate { font-size: 14px; padding: 6px 12px; border-radius: 999px;
+          border: 1px solid var(--accent); color: var(--accent); }
+  .rate.promo { background: var(--accent); color: #0d1117; font-weight: 700; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 24px; padding: 24px 32px; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+  input { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border);
+          background: var(--bg); color: var(--text); font-size: 15px; }
+  button { margin-top: 18px; width: 100%; padding: 12px; border: 0; border-radius: 8px;
+           background: var(--blue); color: #0d1117; font-weight: 700; font-size: 15px; cursor: pointer; }
+  #resultado { margin-top: 14px; font-size: 14px; min-height: 20px; }
+  .ok { color: var(--accent); } .fail { color: var(--error); }
+  #feed { display: grid; gap: 10px; }
+  .item { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center;
+          background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+          animation: enter .4s ease-out; }
+  .item .who { font-weight: 600; }
+  .item .detail { color: var(--muted); font-size: 13px; }
+  .item .installment { font-size: 20px; font-weight: 700; color: var(--accent); grid-row: span 2; }
+  .empty { color: var(--muted); text-align: center; padding: 40px; }
+  @keyframes enter { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>💸 Loan Simulator <small>Spring Boot + Kotlin · live</small></h1>
+  <span id="rate" class="rate">loading rate…</span>
+</header>
+<main>
+  <section class="panel">
+    <strong>Run your simulation</strong>
+    <form id="form">
+      <label for="nickname">Your nickname</label>
+      <input id="nickname" maxlength="30" placeholder="e.g. Compose dev">
+      <label for="amount">Amount (R$)</label>
+      <input id="amount" type="number" min="500" step="100" value="10000" required>
+      <label for="term">Term (months)</label>
+      <input id="term" type="number" min="6" max="60" value="24" required>
+      <button type="submit">Simulate</button>
+    </form>
+    <div id="result"></div>
+  </section>
+  <section>
+    <div id="feed"><div class="empty">Nobody has simulated yet… be the first 👀</div></div>
+  </section>
+</main>
+<script>
+  const brl = v => Number(v).toLocaleString('en-US', { style: 'currency', currency: 'BRL' });
+  const pct = v => (Number(v) * 100).toLocaleString('en-US', { maximumFractionDigits: 2 }) + '%/month';
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let lastTop = null;
+
+  async function loadConditions() {
+    try {
+      const c = await (await fetch('/simulations/conditions')).json();
+      const el = document.getElementById('rate');
+      el.textContent = 'Current rate: ' + pct(c.monthlyRate);
+      el.classList.toggle('promo', Number(c.monthlyRate) < 0.01);
+    } catch (e) {}
+  }
+
+  async function loadFeed() {
+    try {
+      const list = await (await fetch('/simulations')).json();
+      const top = list.length ? list[0].id : null;
+      if (top === lastTop) return;
+      lastTop = top;
+      document.getElementById('feed').innerHTML = list.length
+        ? list.map(s => `
+            <div class="item">
+              <span class="who">${esc(s.nickname || 'Anonymous')}</span>
+              <span class="installment">${s.termMonths}x ${brl(s.installment)}</span>
+              <span class="detail">asked for ${brl(s.requestedAmount)} · rate ${pct(s.monthlyRate)} · total ${brl(s.totalAmount)}</span>
+            </div>`).join('')
+        : '<div class="empty">Nobody has simulated yet… be the first 👀</div>';
+    } catch (e) {}
+  }
+
+  document.getElementById('form').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const out = document.getElementById('result');
+    const body = {
+      nickname: document.getElementById('nickname').value || null,
+      requestedAmount: Number(document.getElementById('amount').value),
+      termMonths: Number(document.getElementById('term').value),
+    };
+    const resp = await fetch('/simulations', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    const json = await resp.json();
+    if (resp.ok) {
+      out.className = 'ok';
+      out.textContent = `✅ ${json.termMonths}x of ${brl(json.installment)}`;
+      loadFeed();
+    } else {
+      out.className = 'fail';
+      const fields = json.fields ? Object.values(json.fields).join(' · ') : '';
+      out.textContent = `❌ ${json.detail || 'Error'} ${fields}`;
+    }
+  });
+
+  loadConditions(); loadFeed();
+  setInterval(loadFeed, 2000);
+  setInterval(loadConditions, 5000);
+</script>
+</body>
+</html>

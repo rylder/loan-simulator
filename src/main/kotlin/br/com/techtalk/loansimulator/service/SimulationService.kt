@@ -1,6 +1,7 @@
 package br.com.techtalk.loansimulator.service
 
 import br.com.techtalk.loansimulator.config.LoanProperties
+import br.com.techtalk.loansimulator.dto.LoanConditionsDto
 import br.com.techtalk.loansimulator.dto.SimulationRequestDto
 import br.com.techtalk.loansimulator.dto.SimulationResponseDto
 import br.com.techtalk.loansimulator.entity.Simulation
@@ -18,6 +19,12 @@ class SimulationService(
     private val loanProperties: LoanProperties,
     private val simulationRepository: SimulationRepository,
 ) {
+
+    fun getConditions(): LoanConditionsDto =
+        LoanConditionsDto(
+            monthlyRate = loanProperties.monthlyRate,
+            maxAmount = loanProperties.maxAmount,
+        )
 
     @Transactional
     fun simulate(request: SimulationRequestDto): SimulationResponseDto {

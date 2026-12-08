@@ -1,5 +1,6 @@
 package br.com.techtalk.loansimulator.controller
 
+import br.com.techtalk.loansimulator.dto.LoanConditionsDto
 import br.com.techtalk.loansimulator.dto.SimulationRequestDto
 import br.com.techtalk.loansimulator.dto.SimulationResponseDto
 import br.com.techtalk.loansimulator.service.SimulationService
@@ -24,6 +25,10 @@ class SimulationController(
     @ResponseStatus(HttpStatus.CREATED)
     fun simulate(@Valid @RequestBody request: SimulationRequestDto): SimulationResponseDto =
         simulationService.simulate(request)
+
+    @GetMapping("/conditions")
+    fun getConditions(): LoanConditionsDto =
+        simulationService.getConditions()
 
     @GetMapping("/{id}")
     fun findById(@PathVariable id: Long): SimulationResponseDto =
